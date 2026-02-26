@@ -20,15 +20,13 @@ class ResourceType(str, Enum):
     """Resource types in the system"""
 
     USER = "user"
-    CONVERSATION = "conversation"
-    MESSAGE = "message"
+    CHAT = "chat"
+    DOCUMENTS = "documents"
     HISTORY = "history"
-    AGENT = "agent"
-    RESEARCH = "research"
+    AUDIT = "audit"
     ROLE = "role"
     PERMISSION = "permission"
     SYSTEM = "system"
-    AUDIT = "audit"
 
 
 class ActionType(str, Enum):
@@ -61,7 +59,6 @@ class RoleType(str, Enum):
     ASSOCIATE = "associate"
 
 
-# Permission Definitions
 class Permissions:
     """
     Centralized permission definitions.
@@ -78,37 +75,36 @@ class Permissions:
     DELETE_ALL_USERS = ("user", "delete", "all", "Delete any user account")
     MANAGE_USERS = ("user", "manage", "all", "Full user management")
 
-    # Conversation Permissions
-    CREATE_CONVERSATION = ("conversation", "create", "owned", "Create new conversations")
-    READ_OWN_CONVERSATIONS = ("conversation", "read", "owned", "View own conversations")
-    UPDATE_OWN_CONVERSATIONS = ("conversation", "update", "owned", "Update own conversations")
-    DELETE_OWN_CONVERSATIONS = ("conversation", "delete", "owned", "Delete own conversations")
+    # Chat Permissions
+    CREATE_CHAT = ("chat", "create", "owned", "Create new chat sessions")
+    READ_OWN_CHAT = ("chat", "read", "owned", "View own chat history")
+    UPDATE_OWN_CHAT = ("chat", "update", "owned", "Update own chats")
+    DELETE_OWN_CHAT = ("chat", "delete", "owned", "Delete own chats")
 
-    READ_ALL_CONVERSATIONS = ("conversation", "read", "all", "View all conversations")
-    UPDATE_ALL_CONVERSATIONS = ("conversation", "update", "all", "Update any conversation")
-    DELETE_ALL_CONVERSATIONS = ("conversation", "delete", "all", "Delete any conversation")
-    MODERATE_CONVERSATIONS = ("conversation", "moderate", "all", "Moderate conversations")
+    READ_ALL_CHAT = ("chat", "read", "all", "View all chats")
+    UPDATE_ALL_CHAT = ("chat", "update", "all", "Update any chat")
+    DELETE_ALL_CHAT = ("chat", "delete", "all", "Delete any chat")
+    MODERATE_CHAT = ("chat", "moderate", "all", "Moderate chats")
 
-    # Message Permissions
-    CREATE_MESSAGE = ("message", "create", "owned", "Send messages")
-    READ_OWN_MESSAGES = ("message", "read", "owned", "View own messages")
-    DELETE_OWN_MESSAGES = ("message", "delete", "owned", "Delete own messages")
+    # Document Permissions
+    CREATE_DOCUMENTS = ("documents", "create", "owned", "Create document entries")
+    READ_OWN_DOCUMENTS = ("documents", "read", "owned", "View own documents")
+    UPDATE_OWN_DOCUMENTS = ("documents", "update", "owned", "Update own documents")
+    DELETE_OWN_DOCUMENTS = ("documents", "delete", "owned", "Delete own documents")
+    UPLOAD_DOCUMENTS = ("documents", "upload", "owned", "Upload documents")
 
-    READ_ALL_MESSAGES = ("message", "read", "all", "View all messages")
-    DELETE_ALL_MESSAGES = ("message", "delete", "all", "Delete any message")
-    MODERATE_MESSAGES = ("message", "moderate", "all", "Moderate messages")
+    READ_ALL_DOCUMENTS = ("documents", "read", "all", "View all documents")
+    UPDATE_ALL_DOCUMENTS = ("documents", "update", "all", "Update any document")
+    DELETE_ALL_DOCUMENTS = ("documents", "delete", "all", "Delete any document")
+    MANAGE_DOCUMENTS = ("documents", "manage", "all", "Full document management")
 
     # History Permissions
-    READ_OWN_HISTORY = ("history", "read", "owned", "View own conversation history")
-    READ_ALL_HISTORY = ("history", "read", "all", "View all conversation history")
+    READ_OWN_HISTORY = ("history", "read", "owned", "View own history")
+    READ_ALL_HISTORY = ("history", "read", "all", "View all history")
 
-    # Agent Permissions
-    READ_OWN_AGENT = ("agent", "read", "owned", "View own agent interactions")
-    READ_ALL_AGENT = ("agent", "read", "all", "View all agent interactions")
-
-    # Research Permissions
-    READ_OWN_RESEARCH = ("research", "read", "owned", "Access research features (limited)")
-    READ_ALL_RESEARCH = ("research", "read", "all", "Manage research features")
+    # Audit Permissions
+    READ_AUDIT_LOGS = ("audit", "read", "all", "View audit logs")
+    EXPORT_AUDIT_LOGS = ("audit", "export", "all", "Export audit logs")
 
     # Role & Permission Management
     READ_ROLES = ("role", "read", "all", "View roles")
@@ -118,15 +114,6 @@ class Permissions:
     # System Permissions
     READ_SYSTEM_CONFIG = ("system", "read", "all", "View system configuration")
     MANAGE_SYSTEM = ("system", "manage", "all", "Manage system settings")
-
-    # Audit Permissions
-    READ_AUDIT_LOGS = ("audit", "read", "all", "View audit logs")
-    EXPORT_AUDIT_LOGS = ("audit", "export", "all", "Export audit logs")
-
-    # Document & Upload Permissions
-    UPLOAD_DOCUMENTS = ("documents", "upload", "owned", "Upload documents")
-    READ_OWN_DOCUMENTS = ("documents", "read", "owned", "View own documents")
-    READ_ALL_DOCUMENTS = ("documents", "read", "all", "View all documents")
 
     @classmethod
     def all_permissions(cls) -> List[tuple]:
@@ -163,15 +150,64 @@ class RoleDefinitions:
             Permissions.UPDATE_ALL_USERS,
             Permissions.DELETE_ALL_USERS,
             Permissions.MANAGE_USERS,
-            # Conversation management
-            Permissions.READ_ALL_CONVERSATIONS,
-            Permissions.UPDATE_ALL_CONVERSATIONS,
-            Permissions.DELETE_ALL_CONVERSATIONS,
-            Permissions.MODERATE_CONVERSATIONS,
-            # Message management
-            Permissions.READ_ALL_MESSAGES,
-            Permissions.DELETE_ALL_MESSAGES,
-            Permissions.MODERATE_MESSAGES,
+            # Chat management
+            Permissions.READ_ALL_CHAT,
+            Permissions.UPDATE_ALL_CHAT,
+            Permissions.DELETE_ALL_CHAT,
+            Permissions.MODERATE_CHAT,
+            # Document management
+            Permissions.READ_ALL_DOCUMENTS,
+            Permissions.UPDATE_ALL_DOCUMENTS,
+            Permissions.DELETE_ALL_DOCUMENTS,
+            Permissions.MANAGE_DOCUMENTS,
+            Permissions.UPLOAD_DOCUMENTS,
+            # History access
+            Permissions.READ_ALL_HISTORY,
+            # Role management
+            Permissions.READ_ROLES,
+            Permissions.MANAGE_ROLES,
+            Permissions.ASSIGN_ROLES,
+            # System management
+            Permissions.READ_SYSTEM_CONFIG,
+            Permissions.MANAGE_SYSTEM,
+            # Audit
+            Permissions.READ_AUDIT_LOGS,
+            Permissions.EXPORT_AUDIT_LOGS,
+        ],
+    }
+
+# Role Definitions
+class RoleDefinitions:
+    """
+    Define default roles and their permissions.
+    Each role maps to a set of permission tuples.
+    """
+
+    ADMIN: Dict[str, any] = {
+        "name": RoleType.ADMIN,
+        "display_name": "Administrator",
+        "description": "Full system access and user management",
+        "priority": 1000,
+        "is_system": True,
+        "permissions": [
+            # User management
+            Permissions.READ_ALL_USERS,
+            Permissions.UPDATE_ALL_USERS,
+            Permissions.DELETE_ALL_USERS,
+            Permissions.MANAGE_USERS,
+            # Chat management
+            Permissions.READ_ALL_CHAT,
+            Permissions.UPDATE_ALL_CHAT,
+            Permissions.DELETE_ALL_CHAT,
+            Permissions.MODERATE_CHAT,
+            # Document management
+            Permissions.READ_ALL_DOCUMENTS,
+            Permissions.UPDATE_ALL_DOCUMENTS,
+            Permissions.DELETE_ALL_DOCUMENTS,
+            Permissions.MANAGE_DOCUMENTS,
+            Permissions.UPLOAD_DOCUMENTS,
+            # History access
+            Permissions.READ_ALL_HISTORY,
             # Role management
             Permissions.READ_ROLES,
             Permissions.MANAGE_ROLES,
@@ -195,14 +231,13 @@ class RoleDefinitions:
             # Limited user access
             Permissions.READ_ALL_USERS,
             Permissions.UPDATE_ALL_USERS,
-            # Conversation moderation
-            Permissions.READ_ALL_CONVERSATIONS,
-            Permissions.UPDATE_ALL_CONVERSATIONS,
-            Permissions.MODERATE_CONVERSATIONS,
-            # Message moderation
-            Permissions.READ_ALL_MESSAGES,
-            Permissions.DELETE_ALL_MESSAGES,
-            Permissions.MODERATE_MESSAGES,
+            # Chat moderation
+            Permissions.READ_ALL_CHAT,
+            Permissions.UPDATE_ALL_CHAT,
+            Permissions.MODERATE_CHAT,
+            # Document read access
+            Permissions.READ_ALL_DOCUMENTS,
+            Permissions.UPDATE_ALL_DOCUMENTS,
             # Basic system access
             Permissions.READ_SYSTEM_CONFIG,
             # Audit access
@@ -221,53 +256,56 @@ class RoleDefinitions:
             Permissions.READ_OWN_USER,
             Permissions.UPDATE_OWN_USER,
             Permissions.DELETE_OWN_USER,
-            # Conversations
-            Permissions.CREATE_CONVERSATION,
-            Permissions.READ_OWN_CONVERSATIONS,
-            Permissions.UPDATE_OWN_CONVERSATIONS,
-            Permissions.DELETE_OWN_CONVERSATIONS,
-            # Messages
-            Permissions.CREATE_MESSAGE,
-            Permissions.READ_OWN_MESSAGES,
-            Permissions.DELETE_OWN_MESSAGES,
+            # Chat
+            Permissions.CREATE_CHAT,
+            Permissions.READ_OWN_CHAT,
+            Permissions.UPDATE_OWN_CHAT,
+            Permissions.DELETE_OWN_CHAT,
             # History
             Permissions.READ_OWN_HISTORY,
-            # Agent interactions
-            Permissions.READ_OWN_AGENT,
-            # Research
-            Permissions.READ_OWN_RESEARCH,
+            # Documents (read-only)
+            Permissions.READ_OWN_DOCUMENTS,
         ],
     }
 
     PARTNER: Dict[str, any] = {
         "name": RoleType.PARTNER,
         "display_name": "Partner",
-        "description": "Partner role with document upload and indexing capabilities",
+        "description": "Partner role with document upload and full chat access",
         "priority": 300,
         "is_system": True,
         "permissions": [
-            Permissions.CREATE_CONVERSATION,
-            Permissions.READ_OWN_CONVERSATIONS,
-            Permissions.CREATE_MESSAGE,
-            Permissions.READ_OWN_MESSAGES,
-            Permissions.READ_OWN_AGENT,
-            Permissions.READ_OWN_RESEARCH,
-            # Document upload permission (formal)
-            Permissions.UPLOAD_DOCUMENTS,
+            # Chat access
+            Permissions.CREATE_CHAT,
+            Permissions.READ_OWN_CHAT,
+            Permissions.UPDATE_OWN_CHAT,
+            Permissions.DELETE_OWN_CHAT,
+            # History access
+            Permissions.READ_OWN_HISTORY,
+            # Document permissions (full for own, read for all)
+            Permissions.CREATE_DOCUMENTS,
             Permissions.READ_OWN_DOCUMENTS,
+            Permissions.UPDATE_OWN_DOCUMENTS,
+            Permissions.DELETE_OWN_DOCUMENTS,
+            Permissions.UPLOAD_DOCUMENTS,
+            Permissions.READ_ALL_DOCUMENTS,
         ],
     }
 
     ASSOCIATE: Dict[str, any] = {
         "name": RoleType.ASSOCIATE,
         "display_name": "Associate",
-        "description": "Associate role with limited upload and chat access",
+        "description": "Associate role with limited chat and document access",
         "priority": 200,
         "is_system": True,
         "permissions": [
-            Permissions.CREATE_CONVERSATION,
-            Permissions.CREATE_MESSAGE,
-            Permissions.READ_OWN_MESSAGES,
+            # Chat access
+            Permissions.CREATE_CHAT,
+            Permissions.READ_OWN_CHAT,
+            # History access
+            Permissions.READ_OWN_HISTORY,
+            # Document read-only
+            Permissions.READ_OWN_DOCUMENTS,
         ],
     }
 
@@ -294,28 +332,28 @@ class PermissionGroups:
         # User profile
         Permissions.READ_OWN_USER,
         Permissions.UPDATE_OWN_USER,
-        # Conversations
-        Permissions.CREATE_CONVERSATION,
-        Permissions.READ_OWN_CONVERSATIONS,
-        Permissions.UPDATE_OWN_CONVERSATIONS,
-        Permissions.DELETE_OWN_CONVERSATIONS,
-        # Messages
-        Permissions.CREATE_MESSAGE,
-        Permissions.READ_OWN_MESSAGES,
-        Permissions.DELETE_OWN_MESSAGES,
+        # Chat
+        Permissions.CREATE_CHAT,
+        Permissions.READ_OWN_CHAT,
+        Permissions.UPDATE_OWN_CHAT,
+        Permissions.DELETE_OWN_CHAT,
         # History
         Permissions.READ_OWN_HISTORY,
-        # Agent
-        Permissions.READ_OWN_AGENT,
-        # Research
-        Permissions.READ_OWN_RESEARCH,
+        # Documents
+        Permissions.READ_OWN_DOCUMENTS,
     ]
 
-    CONTENT_MODERATOR = [
-        Permissions.READ_ALL_CONVERSATIONS,
-        Permissions.MODERATE_CONVERSATIONS,
-        Permissions.READ_ALL_MESSAGES,
-        Permissions.MODERATE_MESSAGES,
+    CHAT_MODERATOR = [
+        Permissions.READ_ALL_CHAT,
+        Permissions.UPDATE_ALL_CHAT,
+        Permissions.MODERATE_CHAT,
+    ]
+
+    DOCUMENT_MANAGER = [
+        Permissions.READ_ALL_DOCUMENTS,
+        Permissions.UPDATE_ALL_DOCUMENTS,
+        Permissions.DELETE_ALL_DOCUMENTS,
+        Permissions.MANAGE_DOCUMENTS,
     ]
 
     USER_MANAGER = [
@@ -326,7 +364,8 @@ class PermissionGroups:
 
     FULL_ADMIN = (
         BASIC_USER
-        + CONTENT_MODERATOR
+        + CHAT_MODERATOR
+        + DOCUMENT_MANAGER
         + USER_MANAGER
         + [
             Permissions.MANAGE_SYSTEM,

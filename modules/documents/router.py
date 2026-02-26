@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
 from core.database import get_db
-from core.dependencies import CurrentUser, PermissionDep
+from core.dependencies import CurrentUser
+from modules.auth.utilities.policies.policy_enforcer import enforce_policy
 from core.metadata_dependencies import get_audit_metadata
 from core.request_context import AuditableMetadata
 from modules.audit.models import DocumentAccessLog
@@ -89,9 +90,18 @@ async def create_upload(
 ):
     """Create a presigned S3 URL for chunked upload and track progress.
 
-    Requires permission: `documents:upload` (Admins/Partners should have this permission).
+    Requires permission: `create:documents:owned` (Users can upload their own documents).
     Validates file size and content type before accepting upload.
     """
+    # enforce policy using engine instead of dependency
+    await enforce_policy(
+        user_id=current_user.id,
+        action="create",
+        resource_type="documents",
+        db=db,
+        required_permission="create:documents:owned",
+    )
+
     # Validate input
     is_valid, error_msg = DocumentValidator.validate_document_upload(filename, content_type, size)
     if not is_valid:
@@ -171,12 +181,21 @@ async def update_progress(
 @router.post("/upload/complete", response_model=doc_schemas.JobOut)
 async def complete_upload(
     body: UploadCompleteRequest,
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
-    current_user: CurrentUser = Depends(PermissionDep("documents:upload")),
     audit: AuditableMetadata = Depends(get_audit_metadata),
     s3_service: S3Service = Depends(get_s3_service),
 ):
     """Mark an upload as complete; create processing job and enqueue indexing."""
+    # make sure caller may create documents
+    await enforce_policy(
+        user_id=current_user.id,
+        action="create",
+        resource_type="documents",
+        db=db,
+        required_permission="create:documents:owned",
+    )
+
     ds = DocumentService(db=db, s3_service=s3_service)
     try:
         job = await ds.complete_upload(upload_id=body.upload_id)
@@ -203,8 +222,8 @@ async def complete_upload(
 @router.get("/{document_id}/status", response_model=dict)
 async def get_document_status(
     document_id: int,
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
-    current_user: CurrentUser = Depends(PermissionDep("documents:read")),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
     """Get document indexing status.
@@ -223,12 +242,16 @@ async def get_document_status(
         if not document:
             raise HTTPException(status_code=404, detail="Document not found")
 
-        # Check permissions - owner or admin
-        if document.owner_id != current_user.id and not current_user.is_superuser:
-            logger.warning(
-                f"Unauthorized access to document {document_id} by user {current_user.id}"
-            )
-            raise HTTPException(status_code=403, detail="Access denied")
+        # verify via policy engine (owner/admin or explicit permission)
+        await enforce_policy(
+            user_id=current_user.id,
+            action="read",
+            resource_type="documents",
+            resource_id=str(document_id),
+            db=db,
+            resource_owner_id=document.owner_id,
+            required_permission="read:documents:owned",
+        )
 
         # Fetch processing job
         job_stmt = select(doc_models.ProcessingJob).where(
@@ -277,8 +300,8 @@ async def get_document_status(
 async def get_chunk_metadata(
     document_id: int,
     chunk_id: str,
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
-    current_user: CurrentUser = Depends(PermissionDep("documents:read")),
 ):
     """Retrieve chunk metadata (start/end/text) by document and chunk id.
 
@@ -297,8 +320,16 @@ async def get_chunk_metadata(
         if not document:
             raise HTTPException(status_code=404, detail="Document not found")
 
-        if document.owner_id != current_user.id and not current_user.is_superuser:
-            raise HTTPException(status_code=403, detail="Access denied")
+        # make sure caller may read document
+        await enforce_policy(
+            user_id=current_user.id,
+            action="read",
+            resource_type="documents",
+            resource_id=str(document_id),
+            db=db,
+            resource_owner_id=document.owner_id,
+            required_permission="read:documents:owned",
+        )
 
         vector_store = QdrantVectorStore(collection_name="documents")
         payload = await vector_store.get_chunk(document_id=document_id, chunk_id=chunk_id)

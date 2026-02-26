@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from core.database import get_db
-from core.dependencies import AdminUser
+from core.dependencies import AdminUserPolicy
 from core.metadata_dependencies import get_audit_metadata
 from core.request_context import AuditableMetadata
 from core.schemas.response_models import SuccessResponse
@@ -32,7 +32,7 @@ router = APIRouter()
 
 @router.get("", response_model=SuccessResponse[List[RoleRead]])
 async def list_roles(
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
     limit: int = Query(50, ge=1, le=500),
@@ -92,7 +92,7 @@ async def list_roles(
 @router.get("/{role_id}", response_model=SuccessResponse[RoleRead])
 async def get_role(
     role_id: int,
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -128,7 +128,7 @@ async def get_role(
 @router.post("", response_model=SuccessResponse[RoleRead])
 async def create_role(
     role_data: RoleCreate,
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -222,7 +222,7 @@ async def create_role(
 async def update_role(
     role_id: int,
     role_data: RoleUpdate,
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -304,7 +304,7 @@ async def update_role(
 @router.delete("/{role_id}", response_model=SuccessResponse[dict])
 async def delete_role(
     role_id: int,
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -392,7 +392,7 @@ async def delete_role(
 async def assign_permission_to_role(
     role_id: int,
     permission_id: int,
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -485,7 +485,7 @@ async def assign_permission_to_role(
 async def revoke_permission_from_role(
     role_id: int,
     permission_id: int,
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -576,7 +576,7 @@ async def revoke_permission_from_role(
 async def bulk_assign_permissions_to_role(
     role_id: int,
     request: BulkPermissionAssignRequest,
-    current_user: AdminUser,
+    current_user: AdminUserPolicy,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):

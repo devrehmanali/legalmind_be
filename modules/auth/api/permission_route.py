@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
-from core.dependencies import PermissionDep
+from core.dependencies import CurrentUser
 from core.metadata_dependencies import get_audit_metadata
 from core.request_context import AuditableMetadata
 from core.schemas.response_models import SuccessResponse
@@ -30,7 +30,7 @@ router = APIRouter()
 
 @router.get("", response_model=SuccessResponse[List[PermissionRead]])
 async def list_permissions(
-    current_user=PermissionDep(Permissions.get_permission_string(Permissions.READ_ROLES)),
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
     limit: int = Query(50, ge=1, le=500),
@@ -47,6 +47,7 @@ async def list_permissions(
         action="list",
         resource_type="permission",
         db=db,
+        required_permission=Permissions.get_permission_string(Permissions.READ_ROLES),
     )
 
     try:
@@ -83,7 +84,7 @@ async def list_permissions(
 @router.get("/{permission_id}", response_model=SuccessResponse[PermissionRead])
 async def get_permission(
     permission_id: int,
-    current_user=PermissionDep(Permissions.get_permission_string(Permissions.READ_ROLES)),
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -98,6 +99,7 @@ async def get_permission(
             resource_type="permission",
             resource_id=str(permission_id),
             db=db,
+            required_permission=Permissions.get_permission_string(Permissions.READ_ROLES),
         )
         query = select(Permission).where(Permission.id == permission_id)
         result = await db.execute(query)
@@ -120,7 +122,7 @@ async def get_permission(
 @router.post("", response_model=SuccessResponse[PermissionRead])
 async def create_permission(
     permission_data: PermissionCreate,
-    current_user=PermissionDep(Permissions.get_permission_string(Permissions.MANAGE_ROLES)),
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -135,6 +137,7 @@ async def create_permission(
         action="create",
         resource_type="permission",
         db=db,
+        required_permission=Permissions.get_permission_string(Permissions.MANAGE_ROLES),
     )
 
     try:
@@ -198,7 +201,7 @@ async def create_permission(
 async def update_permission(
     permission_id: int,
     permission_data: PermissionUpdate,
-    current_user=PermissionDep(Permissions.get_permission_string(Permissions.MANAGE_ROLES)),
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -215,6 +218,7 @@ async def update_permission(
         resource_type="permission",
         resource_id=str(permission_id),
         db=db,
+        required_permission=Permissions.get_permission_string(Permissions.MANAGE_ROLES),
     )
 
     try:
@@ -271,7 +275,7 @@ async def update_permission(
 @router.delete("/{permission_id}", response_model=SuccessResponse[dict])
 async def delete_permission(
     permission_id: int,
-    current_user=PermissionDep(Permissions.get_permission_string(Permissions.MANAGE_ROLES)),
+    current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
     audit: AuditableMetadata = Depends(get_audit_metadata),
 ):
@@ -287,6 +291,7 @@ async def delete_permission(
         resource_type="permission",
         resource_id=str(permission_id),
         db=db,
+        required_permission=Permissions.get_permission_string(Permissions.MANAGE_ROLES),
     )
 
     try:

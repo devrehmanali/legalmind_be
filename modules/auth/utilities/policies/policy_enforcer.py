@@ -1,6 +1,12 @@
 """
-Functional policy enforcement for routes.
-Provides decorators and dependency injections to apply policies to FastAPI routes.
+Functional policy enforcement for routes and services.
+
+This module exposes :func:`enforce_policy` as the canonical way to run an
+RBAC/ABAC check.  Historically the application offered FastAPI dependency
+helpers (see ``core.dependencies``) but those are now deprecated — policies
+should be enforced explicitly inside route handlers or service layer code so
+that permission logic is easier to follow and reuse outside of request
+parameters.
 """
 
 from functools import wraps
