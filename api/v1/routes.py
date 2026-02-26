@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from modules.audit.router import router as audit_router
+from modules.audit.api.audit_route import router as audit_router
 
 # Import all v1 endpoint routers
 from modules.auth.api.admin_route import router as admin_router
@@ -14,7 +14,7 @@ from modules.auth.api.role_route import router as role_router
 from modules.auth.api.user_blocking_route import router as user_blocking_router
 from modules.auth.api.user_management_route import router as user_management_router
 from modules.chat.api.chat_route import router as chat_router
-from modules.documents.router import router as documents_router
+from modules.documents.api.documents_route import router as documents_router
 from modules.history.api.history_route import router as history_router
 
 # NOTE: removed legacy agent and research routers — functionality retained in chat/websocket and documents modules

@@ -110,12 +110,15 @@ async def lifespan(app: FastAPI):
     logger.info("✅ Redis connection closed")
 
 
-# Initialize FastAPI
+# Initialize FastAPI with documentation settings (allows disabling in prod)
 app = FastAPI(
     title=settings.app_name,
     description="AI-powered legal assistant backend for document search and chat",
     version=__version__,
     lifespan=lifespan,
+    docs_url=settings.docs_url,
+    redoc_url=settings.redoc_url,
+    openapi_url=settings.openapi_url,
 )
 
 # ============================================================================
@@ -197,18 +200,12 @@ async def root():
 @app.get("/health", response_model=HealthResponse)
 async def health_check():
     """Health check endpoint."""
-    agent_service = getattr(app.state, "agent_service", None)
     initialized = getattr(app.state, "agent_initialized", False)
 
     return HealthResponse(
         status="healthy" if initialized else "initializing",
         version=settings.app_version,
-        services={
-            "simple_agent": agent_service.simple_agent is not None if agent_service else False,
-            "deep_agent": agent_service.deep_agent is not None if agent_service else False,
-            "quran_client": agent_service.quran_client is not None if agent_service else False,
-            "hadith_client": agent_service.hadith_client is not None if agent_service else False,
-        },
+        services={},
         api_versions=["v1"],
     )
 

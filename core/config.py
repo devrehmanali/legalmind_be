@@ -18,9 +18,14 @@ class Settings(BaseSettings):
     )
 
     # ==================== API Settings ====================
-    app_name: str = "Islamic AI API"
+    app_name: str = "Legalmind API"
     app_version: str = __version__
     api_prefix: str = "/api"
+
+    # Swagger / OpenAPI documentation endpoints.  Set to ``None`` to disable.
+    docs_url: Optional[str] = Field(default="/docs", description="Swagger UI path")
+    redoc_url: Optional[str] = Field(default="/redoc", description="ReDoc UI path")
+    openapi_url: Optional[str] = Field(default="/openapi.json", description="OpenAPI schema JSON path")
 
     # ==================== API Versioning Settings ====================
     # URL path versioning strategy: /api/v1, /api/v2, etc.
