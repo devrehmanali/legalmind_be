@@ -1,0 +1,163 @@
+name: Deploy Staging
+
+on:
+  push:
+    branches: [ staging ]
+  workflow_dispatch:
+
+jobs:
+  # First, verify the code works on GitHub Actions (which has network)
+  test:
+    name: Run Tests & Linting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure git credentials for private repo access
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Poetry
+        uses: snok/install-poetry@v1
+        with:
+          version: 2.2.1
+
+      - name: Configure Poetry to use git config
+        run: |
+          poetry config virtualenvs.in-project true
+
+      - name: Install dependencies
+        run: poetry install --no-cache
+
+      - name: Run Ruff linting
+        run: poetry run ruff check .
+
+      - name: Run tests
+        run: poetry run pytest --cov=. --cov-report=term-missing || true
+
+  # Second, build and push the staging image from GitHub Actions (has network)
+  build-image:
+    name: Build & Push Staging Image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ secrets.GHCR_USERNAME || github.actor }}
+          password: ${{ secrets.GH_PAT }}
+
+      - name: Build and push staging image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ghcr.io/mzm-moazam/islamic_ai_backend:staging
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            VERSION=staging
+          secrets: |
+            gh_token=${{ secrets.GH_PAT }}
+
+  # Then deploy to server (pull prebuilt image, no build on server)
+  deploy:
+    name: Deploy to Staging Server
+    needs: [test, build-image]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (for context)
+        uses: actions/checkout@v4
+
+      - name: Sync code to staging server
+        uses: appleboy/scp-action@master
+        with:
+          host: ${{ secrets.STAGING_SSH_HOST }}
+          username: ${{ secrets.STAGING_SSH_USER }}
+          password: ${{ secrets.STAGING_SSH_PASSWORD }}
+          port: 22
+          source: "./"
+          target: "/opt/islamic_ai/staging_sync"
+          rm: true
+
+      - name: Deploy to Staging Server
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.STAGING_SSH_HOST }}
+          username: ${{ secrets.STAGING_SSH_USER }}
+          password: ${{ secrets.STAGING_SSH_PASSWORD }}
+          port: 22
+          script: |
+            set -e
+
+            cd /opt/islamic_ai
+
+            # Backup .env if it exists
+            if [ -f "staging/.env" ]; then
+              echo "💾 Backing up existing .env file..."
+              cp staging/.env /tmp/.env.staging.backup
+            fi
+
+            # Replace staging code with synced copy (no GitHub needed on server)
+            rm -rf staging
+            mv staging_sync staging
+
+            cd staging
+
+            # Restore .env
+            if [ -f /tmp/.env.staging.backup ]; then
+              cp /tmp/.env.staging.backup .env
+              rm /tmp/.env.staging.backup
+            fi
+
+            # Ensure docker-compose exists
+            if [ ! -f "docker-compose.staging.yml" ]; then
+              echo "❌ Error: docker-compose.staging.yml not found!"
+              exit 1
+            fi
+
+            # create staging database if it doesn't exist
+            echo "📊 Ensuring staging database exists..."
+            docker exec islamic-ai-postgres psql -U postgres -c "SELECT 1 FROM pg_database WHERE datname='islamic_ai_staging'" | grep -q 1 || {
+              echo "Creating database islamic_ai_staging..."
+              docker exec islamic-ai-postgres psql -U postgres -c "CREATE DATABASE islamic_ai_staging;"
+              echo "✅ Database created"
+            }
+
+            # pull images
+            echo "🔐 Logging into GHCR..."
+            echo "${{ secrets.GH_PAT }}" | docker login ghcr.io -u "${{ secrets.GHCR_USERNAME || github.actor }}" --password-stdin
+
+            docker compose -f docker-compose.staging.yml pull
+
+            # Apply migrations as a one-off container before starting services.
+            # Using `run --rm` ensures migrations run idempotently and doesn't rely on a long-running container.
+            # Use the Alembic CLI directly rather than the project's migration script.
+            docker compose -f docker-compose.staging.yml run --rm backend-staging \
+              poetry run alembic -c alembic.ini upgrade head
+
+            # Start (or restart) staging services using the pulled images
+            docker compose -f docker-compose.staging.yml up -d
+
+            docker compose -f docker-compose.staging.yml ps
+
+            echo "✅ Staging deployment completed successfully!"

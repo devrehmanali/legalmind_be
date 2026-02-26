@@ -1,0 +1,528 @@
+name: Build & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: 'Force build even without version change'
+        required: false
+        default: 'false'
+
+# Cancel in-progress runs for the same workflow + branch/PR
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: read
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ============================================================================
+  # Job 1: Check if version changed (for main branch pushes)
+  # ============================================================================
+  check-version-change:
+    name: Check Version Change
+    runs-on: ubuntu-latest
+    # Only run this check for push events (not tags, not manual)
+    if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+    outputs:
+      version_changed: ${{ steps.check.outputs.changed }}
+      should_build: ${{ steps.check.outputs.should_build }}
+      version: ${{ steps.check.outputs.version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Need full history to compare
+
+      - name: Check if version.py changed
+        id: check
+        run: |
+          echo "🔍 Checking if version changed in version.py..."
+
+          # Get the previous commit
+          PREV_COMMIT="${{ github.event.before }}"
+
+          # If this is the first commit, allow build
+          if [ "$PREV_COMMIT" = "0000000000000000000000000000000000000000" ]; then
+            echo "First commit detected, allowing build"
+            echo "changed=true" >> $GITHUB_OUTPUT
+            echo "should_build=true" >> $GITHUB_OUTPUT
+
+            # Extract current version
+            VERSION=$(grep -E '^__version__ = ' version.py | sed 's/__version__ = "\(.*\)"/\1/')
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+
+          # Check if version.py was modified
+          if git diff --name-only $PREV_COMMIT HEAD | grep -q "version.py"; then
+            echo "✅ version.py was modified"
+
+            # Extract version from current commit
+            CURRENT_VERSION=$(git show HEAD:version.py | grep -E '^__version__ = ' | sed 's/__version__ = "\(.*\)"/\1/')
+
+            # Extract version from previous commit
+            PREV_VERSION=$(git show $PREV_COMMIT:version.py | grep -E '^__version__ = ' | sed 's/__version__ = "\(.*\)"/\1/')
+
+            echo "Previous version: $PREV_VERSION"
+            echo "Current version: $CURRENT_VERSION"
+            echo "version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
+
+            if [ "$CURRENT_VERSION" != "$PREV_VERSION" ]; then
+              echo "✅ Version changed from $PREV_VERSION to $CURRENT_VERSION"
+              echo "changed=true" >> $GITHUB_OUTPUT
+              echo "should_build=true" >> $GITHUB_OUTPUT
+            else
+              echo "⚠️ version.py modified but version unchanged"
+              echo "changed=false" >> $GITHUB_OUTPUT
+              echo "should_build=false" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "ℹ️ version.py not modified in this commit"
+
+            # Extract current version for output
+            VERSION=$(grep -E '^__version__ = ' version.py | sed 's/__version__ = "\(.*\)"/\1/')
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "changed=false" >> $GITHUB_OUTPUT
+            echo "should_build=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Build decision summary
+        run: |
+          if [ "${{ steps.check.outputs.should_build }}" = "true" ]; then
+            echo "✅ Build will proceed - version was updated"
+          else
+            echo "⏭️ Build skipped - no version change detected"
+            echo "💡 To force a build, use workflow_dispatch with force_build=true"
+          fi
+
+  # ============================================================================
+  # Job 2: Code Quality Gate
+  # ============================================================================
+  code-quality:
+    name: Code Quality Check
+    runs-on: ubuntu-latest
+    # Run if: tag push OR manual dispatch with force (version check handled in build-docker)
+    if: |
+      startsWith(github.ref, 'refs/tags/v') ||
+      github.event.inputs.force_build == 'true' ||
+      github.event_name == 'push'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure git credentials for private repo access
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Poetry
+        run: |
+          python -m pip install --upgrade pip
+          pip install poetry==2.2.1
+
+      - name: Cache Poetry virtualenv
+        uses: actions/cache@v3
+        with:
+          path: ~/.cache/pypoetry
+          key: ${{ runner.os }}-poetry-${{ hashFiles('**/poetry.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-poetry-
+
+      - name: Install dependencies
+        run: poetry install --no-root --no-cache
+
+      - name: Run ruff check
+        run: poetry run ruff check .
+
+      - name: Run ruff format check
+        run: poetry run ruff format --check .
+
+  # ============================================================================
+  # Job 3: Build Docker Image
+  # ============================================================================
+  build-docker:
+    name: Build Docker Image
+    runs-on: ubuntu-latest
+    needs: [check-version-change, code-quality]
+    # Run if: code-quality passed AND (tag push OR version changed OR force build)
+    if: |
+      always() &&
+      needs.code-quality.result == 'success' &&
+      (startsWith(github.ref, 'refs/tags/v') ||
+       (needs.check-version-change.result != 'skipped' && needs.check-version-change.outputs.should_build == 'true') ||
+       github.event.inputs.force_build == 'true')
+    outputs:
+      version: ${{ steps.get-version.outputs.version }}
+      tags: ${{ steps.meta.outputs.tags }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get version from version.py
+        id: get-version
+        run: |
+          VERSION=$(grep -E '^__version__ = ' version.py | sed 's/__version__ = "\(.*\)"/\1/')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "📦 Building version: $VERSION"
+
+      - name: Validate version against tag (if tagged)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION=${GITHUB_REF#refs/tags/v}
+          VERSION="${{ steps.get-version.outputs.version }}"
+          if [ "$TAG_VERSION" != "$VERSION" ]; then
+            echo "❌ Version mismatch: tag=$TAG_VERSION, version.py=$VERSION"
+            exit 1
+          fi
+          echo "✅ Version matches tag: $TAG_VERSION"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ steps.get-version.outputs.version }}
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            VERSION=${{ steps.get-version.outputs.version }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VCS_REF=${{ github.sha }}
+          secrets: |
+            gh_token=${{ secrets.GH_PAT }}
+          load: true
+
+      - name: Save image for validation
+        run: |
+          docker save $(echo "${{ steps.meta.outputs.tags }}" | head -n1) -o /tmp/backend-image.tar
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-image
+          path: /tmp/backend-image.tar
+          retention-days: 1
+
+  # ============================================================================
+  # Job 4: Validate Docker Image
+  # ============================================================================
+  validate-docker:
+    name: Validate Docker Image
+    runs-on: ubuntu-latest
+    needs: [build-docker]
+    if: always() && needs.build-docker.result == 'success'
+
+    steps:
+      - name: Download image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: docker-image
+          path: /tmp
+
+      - name: Load Docker image
+        run: docker load -i /tmp/backend-image.tar
+
+      - name: Get image tag
+        id: image-tag
+        run: |
+          IMAGE_TAG=$(docker images --format "{{.Repository}}:{{.Tag}}" | grep "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}" | head -n1)
+          echo "tag=$IMAGE_TAG" >> $GITHUB_OUTPUT
+          echo "Testing image: $IMAGE_TAG"
+
+      - name: Test Python imports
+        run: |
+          echo "🔍 Testing Python imports..."
+          docker run --rm ${{ steps.image-tag.outputs.tag }} python -c "
+          import sys
+          print('Python version:', sys.version)
+
+          # Test basic imports
+          import fastapi
+          print('✅ FastAPI imported')
+
+          import uvicorn
+          print('✅ Uvicorn imported')
+
+          # Test application structure
+          import main
+          print('✅ Main module imported')
+
+          import core.config
+          print('✅ Core config imported')
+
+          import services.agent_service
+          print('✅ Agent service imported')
+
+          print('✅ All critical imports successful')
+          "
+
+      - name: Test application startup
+        run: |
+          echo "🔍 Testing application startup..."
+          # Start the container in background
+          docker run -d --name backend-test -p 8000:8000 \
+            -e ANTHROPIC_API_KEY=test \
+            -e MISTRAL_API_KEY=test \
+            -e QDRANT_HOST=localhost \
+            ${{ steps.image-tag.outputs.tag }}
+
+          # Wait for startup
+          sleep 10
+
+          # Check if container is running
+          if ! docker ps | grep backend-test; then
+            echo "❌ Container failed to start"
+            docker logs backend-test
+            exit 1
+          fi
+
+          # Test health endpoint
+          HEALTH_STATUS=$(docker exec backend-test curl -s http://localhost:8000/health || echo "FAILED")
+          if [ "$HEALTH_STATUS" = "FAILED" ]; then
+            echo "❌ Health check failed"
+            docker logs backend-test
+            exit 1
+          fi
+
+          echo "✅ Application started successfully"
+          echo "Health response: $HEALTH_STATUS"
+
+          # Cleanup
+          docker stop backend-test
+          docker rm backend-test
+
+  # ============================================================================
+  # Job 5: Push Docker Image
+  # ============================================================================
+  push-docker:
+    name: Push Docker Image
+    runs-on: ubuntu-latest
+    needs: [build-docker, validate-docker]
+    if: |
+      always() &&
+      needs.build-docker.result == 'success' &&
+      needs.validate-docker.result == 'success' &&
+      github.event_name != 'pull_request'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Get version
+        id: get-version
+        run: |
+          VERSION=$(grep -E '^__version__ = ' version.py | sed 's/__version__ = "\(.*\)"/\1/')
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ steps.get-version.outputs.version }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            VERSION=${{ steps.get-version.outputs.version }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VCS_REF=${{ github.sha }}
+          secrets: |
+            gh_token=${{ secrets.GH_PAT }}
+
+      - name: Image push summary
+        run: |
+          echo "🎉 Docker image pushed successfully!"
+          echo "📦 Tags:"
+          echo "${{ steps.meta.outputs.tags }}" | sed 's/^/  - /'
+
+  # ============================================================================
+  # Job 6: Auto-create Git Tag on Version Change
+  # ============================================================================
+  create-tag:
+    name: Create Git Tag
+    runs-on: ubuntu-latest
+    needs: [check-version-change, push-docker]
+    # Only run on main branch pushes (not tag pushes) when version changed
+    if: |
+      always() &&
+      needs.push-docker.result == 'success' &&
+      needs.check-version-change.result == 'success' &&
+      needs.check-version-change.outputs.should_build == 'true' &&
+      !startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GH_PAT }}
+
+      - name: Configure Git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Create and push tag
+        run: |
+          VERSION="${{ needs.check-version-change.outputs.version }}"
+          TAG="v${VERSION}"
+
+          echo "📌 Creating tag: $TAG"
+
+          # Check if tag already exists
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "⚠️ Tag $TAG already exists, skipping"
+            exit 0
+          fi
+
+          # Create and push tag
+          git tag -a "$TAG" -m "Release version ${VERSION}"
+          git push origin "$TAG"
+
+          echo "✅ Tag $TAG created and pushed successfully"
+          echo "🚀 This will trigger the release workflow automatically"
+
+  # ============================================================================
+  # Job 7: Create GitHub Release
+  # ============================================================================
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: [build-docker, push-docker]
+    if: |
+      always() &&
+      needs.build-docker.result == 'success' &&
+      needs.push-docker.result == 'success' &&
+      startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract version from tag
+        id: tag-version
+        run: |
+          TAG_VERSION=${GITHUB_REF#refs/tags/v}
+          echo "version=${TAG_VERSION}" >> $GITHUB_OUTPUT
+          echo "📌 Release version: ${TAG_VERSION}"
+
+      - name: Extract release notes from CHANGELOG
+        id: changelog
+        run: |
+          VERSION="${{ steps.tag-version.outputs.version }}"
+          echo "📝 Extracting release notes for version ${VERSION}..."
+
+          if [ -f "CHANGELOG.md" ]; then
+            # Extract content between version headers in CHANGELOG.md
+            NOTES=$(awk "/## \[${VERSION}\]/,/## \[/" CHANGELOG.md | sed '1d;$d' | sed '/^$/d')
+
+            if [ -z "$NOTES" ]; then
+              echo "⚠️ No release notes found in CHANGELOG.md for version ${VERSION}"
+              NOTES="Release version ${VERSION}"
+            fi
+          else
+            echo "⚠️ CHANGELOG.md not found"
+            NOTES="Release version ${VERSION}"
+          fi
+
+          # Write to file to handle multiline and add Docker pull command
+          {
+            echo "$NOTES"
+            echo ""
+            echo "## Docker Image"
+            echo '```bash'
+            echo "docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${VERSION}"
+            echo '```'
+          } > release_notes.md
+          echo "Release notes:"
+          cat release_notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Backend v${{ steps.tag-version.outputs.version }}
+          body_path: release_notes.md
+          draft: false
+          prerelease: ${{ contains(steps.tag-version.outputs.version, 'rc') || contains(steps.tag-version.outputs.version, 'beta') || contains(steps.tag-version.outputs.version, 'alpha') }}
+          generate_release_notes: true
+
+      - name: Release summary
+        run: |
+          echo "🎉 Release v${{ steps.tag-version.outputs.version }} created successfully!"
+          echo "📦 Docker image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.tag-version.outputs.version }}"

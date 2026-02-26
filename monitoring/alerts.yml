@@ -1,0 +1,55 @@
+groups:
+  - name: authorization_alerts
+    interval: 30s
+    rules:
+      # High failed access rate
+      - alert: HighFailedAccessRate
+        expr: rate(authz_failed_access_attempts_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High rate of failed access attempts"
+          description: "{{ $value }} failed access attempts per second"
+
+      # Slow authorization checks
+      - alert: SlowAuthorizationChecks
+        expr: histogram_quantile(0.95, rate(authz_check_duration_seconds_bucket[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Authorization checks are slow"
+          description: "95th percentile latency is {{ $value }}s"
+
+      # Low cache hit rate
+      - alert: LowCacheHitRate
+        expr: |
+          rate(authz_cache_operations_total{result='hit'}[5m]) /
+          rate(authz_cache_operations_total[5m]) < 0.7
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Low permission cache hit rate"
+          description: "Cache hit rate is {{ $value }}"
+
+      # Unusual admin activity
+      - alert: UnusualAdminActivity
+        expr: rate(authz_admin_actions_total[5m]) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Unusual admin activity detected"
+          description: "{{ $value }} admin actions per second"
+
+      # Permission check errors
+      - alert: PermissionCheckErrors
+        expr: rate(authz_permission_checks_total{decision='error'}[5m]) > 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Permission check errors occurring"
+          description: "{{ $value }} permission check errors per second"

@@ -1,0 +1,71 @@
+{
+  "dashboard": {
+    "title": "RBAC/ABAC Authorization Monitoring",
+    "panels": [
+      {
+        "title": "Permission Checks (Rate)",
+        "targets": [
+          {
+            "expr": "rate(authz_permission_checks_total[5m])",
+            "legendFormat": "{{permission}} - {{decision}}"
+          }
+        ],
+        "type": "graph"
+      },
+      {
+        "title": "Authorization Check Latency",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, rate(authz_check_duration_seconds_bucket[5m]))",
+            "legendFormat": "p95 - {{check_type}}"
+          },
+          {
+            "expr": "histogram_quantile(0.99, rate(authz_check_duration_seconds_bucket[5m]))",
+            "legendFormat": "p99 - {{check_type}}"
+          }
+        ],
+        "type": "graph"
+      },
+      {
+        "title": "Cache Hit Rate",
+        "targets": [
+          {
+            "expr": "rate(authz_cache_operations_total{result='hit'}[5m]) / rate(authz_cache_operations_total[5m])",
+            "legendFormat": "Hit Rate"
+          }
+        ],
+        "type": "gauge"
+      },
+      {
+        "title": "Failed Access Attempts",
+        "targets": [
+          {
+            "expr": "rate(authz_failed_access_attempts_total[5m])",
+            "legendFormat": "{{resource_type}} - {{reason}}"
+          }
+        ],
+        "type": "graph"
+      },
+      {
+        "title": "Active Users by Role",
+        "targets": [
+          {
+            "expr": "authz_active_users_by_role",
+            "legendFormat": "{{role}}"
+          }
+        ],
+        "type": "stat"
+      },
+      {
+        "title": "Admin Actions",
+        "targets": [
+          {
+            "expr": "rate(authz_admin_actions_total[5m])",
+            "legendFormat": "{{action}}"
+          }
+        ],
+        "type": "graph"
+      }
+    ]
+  }
+}
