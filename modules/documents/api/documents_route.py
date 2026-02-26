@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from loguru import logger
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -17,6 +18,7 @@ from modules.auth.utilities.policies.policy_enforcer import enforce_policy
 from core.metadata_dependencies import get_audit_metadata
 from core.request_context import AuditableMetadata
 from modules.audit.models import DocumentAccessLog
+from modules.documents import models as doc_models
 from modules.documents import schemas as doc_schemas
 from modules.documents.rag_service import RAGService
 from modules.documents.service import DocumentService, S3Service, get_s3_service
@@ -346,3 +348,88 @@ async def get_chunk_metadata(
     except Exception as e:
         logger.error(f"Failed to get chunk metadata: {e}")
         raise HTTPException(status_code=500, detail="Failed to get chunk metadata")
+
+
+@router.get("/{document_id}/status/stream")
+async def stream_document_status(
+    document_id: int,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+    audit: AuditableMetadata = Depends(get_audit_metadata),
+):
+    """Stream document processing status using Server-Sent Events (SSE).
+
+    Polls the database for status updates and streams events until the document
+    reaches a final state (INDEXED or FAILED).
+
+    **Path Parameters:**
+    - document_id: Document ID to track
+
+    **SSE Events:**
+    - metadata: Initial connection metadata
+    - status: Current processing status (PENDING, PROCESSING, INDEXED, FAILED)
+    - complete: Document indexing completed successfully
+    - error: Indexing failed or access denied
+
+    **Status Values:**
+    - PENDING: Waiting to be processed
+    - PROCESSING: Actively being vectorized
+    - INDEXED: Successfully indexed and ready to search
+    - FAILED: Indexing failed
+    """
+    try:
+        from modules.documents.status_controller import DocumentStatusController
+
+        # Verify document ownership
+        stmt = select(doc_models.Document).where(doc_models.Document.id == document_id)
+        result = await db.execute(stmt)
+        document = result.scalars().first()
+
+        if not document:
+            return StreamingResponse(
+                (
+                    async_generator_error("Document not found")
+                    async for _ in [None]
+                ),
+                media_type="text/event-stream",
+                status_code=404,
+            )
+
+        if document.owner_id != current_user.id and not current_user.is_superuser:
+            return StreamingResponse(
+                (
+                    async_generator_error("Access denied")
+                    async for _ in [None]
+                ),
+                media_type="text/event-stream",
+                status_code=403,
+            )
+
+        # Create controller and stream status
+        controller = DocumentStatusController(db=db)
+
+        return StreamingResponse(
+            controller.stream_document_status(
+                document_id=document_id,
+                user_id=current_user.id,
+                request_id=audit.request_id,
+            ),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to stream document status: {e}")
+        raise HTTPException(status_code=500, detail="Failed to stream document status")
+
+
+async def async_generator_error(message: str):
+    """Helper to stream error as SSE."""
+    yield f'data: {{"type": "error", "message": "{message}"}}\n\n'
+

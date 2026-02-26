@@ -1,10 +1,47 @@
 """RAG (Retrieval-Augmented Generation) service for document search and citation."""
 
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from loguru import logger
 
 from modules.documents.vectorization import QdrantVectorStore, VectorizerClient
+
+
+class Citation:
+    """Structured citation metadata."""
+
+    def __init__(
+        self,
+        document_id: int,
+        chunk_id: int,
+        text: str,
+        score: float,
+        page: Optional[int] = None,
+        paragraph: Optional[int] = None,
+        start: Optional[int] = None,
+        end: Optional[int] = None,
+    ):
+        self.document_id = document_id
+        self.chunk_id = chunk_id
+        self.text = text
+        self.score = score
+        self.page = page
+        self.paragraph = paragraph
+        self.start = start
+        self.end = end
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Convert to dictionary."""
+        return {
+            "documentId": self.document_id,
+            "chunkId": self.chunk_id,
+            "text": self.text,
+            "score": self.score,
+            "page": self.page,
+            "paragraph": self.paragraph,
+            "start": self.start,
+            "end": self.end,
+        }
 
 
 class RAGService:
@@ -21,7 +58,7 @@ class RAGService:
         top_k: int = 5,
         user_id: Optional[int] = None,
         document_id: Optional[int] = None,
-    ) -> dict:
+    ) -> Dict[str, Any]:
         """
         Search documents using RAG.
 
@@ -54,16 +91,18 @@ class RAGService:
             if document_id:
                 results = [r for r in results if r.get("document_id") == document_id]
 
-            # Build citations
+            # Build structured citations
             citations = [
-                {
-                    "document_id": r["document_id"],
-                    "chunk_id": r["chunk_id"],
-                    "text": r["text"],
-                    "score": r["score"],
-                    "start": r.get("metadata", {}).get("start"),
-                    "end": r.get("metadata", {}).get("end"),
-                }
+                Citation(
+                    document_id=r["document_id"],
+                    chunk_id=r["chunk_id"],
+                    text=r["text"],
+                    score=r["score"],
+                    page=r.get("metadata", {}).get("page"),
+                    paragraph=r.get("metadata", {}).get("paragraph"),
+                    start=r.get("metadata", {}).get("start"),
+                    end=r.get("metadata", {}).get("end"),
+                )
                 for r in results
             ]
 
@@ -77,7 +116,7 @@ class RAGService:
 
             logger.info(f"RAG search returned {len(citations)} citations")
             return {
-                "citations": citations,
+                "citations": [c.to_dict() for c in citations],
                 "context": context,
                 "query": query,
             }
