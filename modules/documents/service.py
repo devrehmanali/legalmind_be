@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from modules.documents import models as doc_models
 from modules.documents.tasks import vectorize_document
+from fastapi import Request
 
 logger = logging.getLogger(__name__)
 
@@ -150,7 +151,7 @@ class DocumentService:
         return job
 
 
-def get_s3_service(request) -> S3Service:
+def get_s3_service(request: Request) -> S3Service:
     """FastAPI dependency to return the configured S3Service from app.state."""
     svc = getattr(request.app.state, "s3_service", None)
     if svc is None:

@@ -33,9 +33,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         # HSTS (enable HTTPS enforcement)
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
 
-        # Content Security Policy (restrictive)
+        # Content Security Policy (allows Swagger UI and basic resources)
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self'"
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; "
+            "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "img-src 'self' data: https:; "
+            "connect-src 'self'"
         )
 
         # Remove server header to avoid fingerprinting
