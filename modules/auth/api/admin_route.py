@@ -80,7 +80,7 @@ async def reset_admin_credentials(
         # For now, return a placeholder response
         return SuccessResponse(
             data=AdminCredentialsResponse(
-                email="admin@islamicai.com",
+                email="admin@legalmind.com",
                 password="*** Password reset functionality not implemented ***",
                 display_name="System Administrator",
                 message="Password reset not implemented in this version",

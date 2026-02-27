@@ -1,9 +1,9 @@
-# Islamic AI Backend (FastAPI)
+# LegalMind Backend (FastAPI)
 
-FastAPI backend that integrates with the islamic_ai-main system to provide:
+FastAPI backend for LegalMind that provides:
 
-- Quran Tafsir analysis
-- Hadith research
+- Legal document analysis
+- AI-powered legal research
 - Simple and Deep research modes
 - REST API for frontend integration
 
@@ -113,46 +113,11 @@ Returns the health status and service availability.
 ```
 POST /api/chat
 {
-  "message": "What does Islam teach about patience?",
+  "message": "What does this legal document mean?",
   "mode": "simple",  // or "deep"
   "conversationId": "optional-uuid",
   "history": []
 }
-```
-
-### Quran Tafsir
-
-```
-POST /api/quran
-{
-  "query": "Explain Ayatul Kursi",
-  "surah": 2,
-  "ayah": 255,
-  "scholars": ["ibn_kathir", "al_tabari"]
-}
-```
-
-### Hadith Search
-
-```
-POST /api/hadith
-{
-  "query": "teachings about patience",
-  "narrator": "Abu Huraira",
-  "topic": "patience"
-}
-```
-
-### Get Available Modes
-
-```
-GET /api/modes
-```
-
-### Get Available Scholars
-
-```
-GET /api/scholars
 ```
 
 ## Modes
@@ -169,7 +134,6 @@ GET /api/scholars
 - Comprehensive research
 - Multi-step planning
 - Cross-referencing
-- Multi-scholar analysis
 - Best for complex topics
 
 ## Environment Variables
@@ -197,13 +161,13 @@ GET /api/scholars
 - `HOST`: Server host (default: 0.0.0.0)
 - `PORT`: Server port (default: 8000)
 
-## Integration with islamic_ai-main
+## Integration with LegalMind
 
 The backend automatically initializes:
 
 - Simple and Deep agents using Anthropic's Claude models
-- Quran Tafsir client with multi-scholar support
-- Hadith client for hadith research
+- Legal document analysis with RAG support
+- Document search via Vector store
 - Vector search via Qdrant
 
 ## CORS

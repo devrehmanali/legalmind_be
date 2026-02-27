@@ -5,15 +5,9 @@ from modules.history.schemas.history_schema import (
     ConversationDetailResponse,
     ConversationOperationResponse,
     ConversationResponse,
-    HadithMessageCreate,
-    HadithSearchSave,
     MessageCreate,
     MessageOperationResponse,
     MessageResponse,
-    QuranMessageCreate,
-    QuranSearchSave,
-    SearchMessageCreate,
-    SearchOperationResponse,
     TitleUpdateRequest,
 )
 
@@ -24,12 +18,6 @@ __all__ = [
     "ConversationCreate",
     "MessageCreate",
     "MessageOperationResponse",
-    "QuranSearchSave",
-    "HadithSearchSave",
     "TitleUpdateRequest",
-    "SearchMessageCreate",
-    "QuranMessageCreate",
-    "HadithMessageCreate",
     "ConversationOperationResponse",
-    "SearchOperationResponse",
 ]

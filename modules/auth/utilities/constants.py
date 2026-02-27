@@ -319,7 +319,7 @@ class RoleDefinitions:
 class AdminDefaults:
     """Default admin account configuration"""
 
-    EMAIL = "admin@islamicai.com"
+    EMAIL = "admin@legalmind.com"
     DISPLAY_NAME = "System Administrator"
     # Password will be auto-generated on first run
 

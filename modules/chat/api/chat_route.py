@@ -49,7 +49,7 @@ async def chat(
     Main chat endpoint - handles both simple and deep mode queries.
     Requires authentication and policy check.
 
-    - **message**: User's question about Islamic knowledge
+    - **message**: User's question about legal documents and legal matters
     - **mode**: 'simple' (30-60s response) or 'deep' (comprehensive research)
     - **conversationId**: Optional ID for conversation continuity
     - **history**: Previous messages for context
@@ -362,7 +362,7 @@ async def chat(
     Main chat endpoint - handles both simple and deep mode queries.
     Requires authentication and policy check.
 
-    - **message**: User's question about Islamic knowledge
+    - **message**: User's question about legal documents and legal matters
     - **mode**: 'simple' (30-60s response) or 'deep' (comprehensive research)
     - **conversationId**: Optional ID for conversation continuity
     - **history**: Previous messages for context

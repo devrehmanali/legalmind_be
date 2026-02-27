@@ -1,9 +1,8 @@
-"""AgentService - neutral agent orchestration for LegalMind.
+"""AgentService - agent orchestration for LegalMind.
 
 This module provides a lightweight AgentService that delegates to a pluggable
-client. Previously the code imported the `islamic_ai` package; that dependency
-has been removed. Use `services.vercel_client.VerClient` to integrate Vercel AI
-SDK or replace with another provider.
+client for AI-powered legal document analysis. Use `services.vercel_client.VerClient`
+to integrate Vercel AI SDK or replace with another provider.
 """
 
 from typing import Any, AsyncGenerator, List

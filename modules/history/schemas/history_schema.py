@@ -54,49 +54,10 @@ class MessageCreate(BaseModel):
     message_metadata: Optional[dict] = None
 
 
-class QuranSearchSave(BaseModel):
-    """Schema for saving Quran search."""
-
-    query: str
-    result: str
-    surah: Optional[int] = None
-    ayah: Optional[int] = None
-
-
-class HadithSearchSave(BaseModel):
-    """Schema for saving Hadith search."""
-
-    query: str
-    result: str
-    narrator: Optional[str] = None
-    topic: Optional[str] = None
-
-
 class TitleUpdateRequest(BaseModel):
     """Schema for updating conversation title."""
 
     title: str = Field(..., min_length=1, max_length=255)
-
-
-class SearchMessageCreate(BaseModel):
-    """Schema for creating search-related messages (Quran/Hadith)."""
-
-    query: str
-    result: str
-
-
-class QuranMessageCreate(SearchMessageCreate):
-    """Schema for creating Quran search messages."""
-
-    surah: Optional[int] = Field(None, ge=1, le=114)
-    ayah: Optional[int] = Field(None, ge=1)
-
-
-class HadithMessageCreate(SearchMessageCreate):
-    """Schema for creating Hadith search messages."""
-
-    narrator: Optional[str] = None
-    topic: Optional[str] = None
 
 
 class ConversationOperationResponse(BaseModel):
@@ -114,11 +75,3 @@ class MessageOperationResponse(BaseModel):
     success: bool
     message_id: Optional[int] = None
     conversation_id: Optional[str] = None
-
-
-class SearchOperationResponse(BaseModel):
-    """Response for search operations (Quran/Hadith)."""
-
-    success: bool
-    conversation_id: str
-    title: str

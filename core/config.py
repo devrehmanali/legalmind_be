@@ -147,9 +147,9 @@ class Settings(BaseSettings):
         description="Qdrant server port",
     )
 
-    # Qdrant Collections
-    quran_collection: str = "quran_tafsir"
-    hadith_collection: str = "hadith_qalarasulullah_saw"
+    # Qdrant Collections for document embeddings
+    documents_collection: str = "legal_documents"
+    document_chunks_collection: str = "document_chunks"
 
     # ==================== Authorization Settings ====================
     permission_cache_ttl: int = Field(
@@ -159,7 +159,7 @@ class Settings(BaseSettings):
     )
 
     admin_email: str = Field(
-        default="admin@islamic-ai.local",
+        default="admin@legalmind.local",
         validation_alias="ADMIN_EMAIL",
         description="Default admin email for seeding",
     )
@@ -249,13 +249,13 @@ class Settings(BaseSettings):
     )
 
     email_from: str = Field(
-        default="noreply@islamic-ai.com",
+        default="noreply@legalmind.com",
         validation_alias="EMAIL_FROM",
         description="Default sender email address",
     )
 
     email_from_name: str = Field(
-        default="Islamic AI",
+        default="LegalMind",
         validation_alias="EMAIL_FROM_NAME",
         description="Default sender name",
     )

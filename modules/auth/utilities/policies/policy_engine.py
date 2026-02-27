@@ -330,28 +330,28 @@ class HistoryPolicy(Policy):
         )
 
 
-class ResearchPolicy(Policy):
+class DocumentPolicy(Policy):
     """
-    Policy for research queries (Quran/Hadith searches).
-    Allows authenticated users to perform research queries.
+    Policy for document analysis and processing.
+    Allows authenticated users to analyze documents.
     """
 
     def __init__(self):
-        super().__init__("research_policy", "Research query access rules")
+        super().__init__("document_policy", "Document analysis access rules")
 
     def is_applicable(self, context: PolicyContext) -> bool:
-        return context.resource_type in ["quran_search", "hadith_search", "research"]
+        return context.resource_type in ["documents", "document_analysis", "document_search"]
 
     def evaluate(self, context: PolicyContext) -> PolicyResult:
-        if context.action in ["query", "search", "read"]:
+        if context.action in ["query", "search", "read", "analyze"]:
             return PolicyResult(
                 Decision.ALLOW,
-                f"User {context.user_id} can perform {context.action} on research",
+                f"User {context.user_id} can perform {context.action} on documents",
                 self.name,
             )
         return PolicyResult(
             Decision.NOT_APPLICABLE,
-            f"Research policy does not apply to action {context.action}",
+            f"Document policy does not apply to action {context.action}",
             self.name,
         )
 
@@ -359,17 +359,17 @@ class ResearchPolicy(Policy):
 class AgentPolicy(Policy):
     """
     Policy for agent service access.
-    Allows authenticated users to query agents.
+    Allows authenticated users to query agents for legal analysis.
     """
 
     def __init__(self):
         super().__init__("agent_policy", "Agent service access rules")
 
     def is_applicable(self, context: PolicyContext) -> bool:
-        return context.resource_type in ["agent", "quran_query", "hadith_query"]
+        return context.resource_type in ["agent", "document_query", "legal_analysis"]
 
     def evaluate(self, context: PolicyContext) -> PolicyResult:
-        if context.action in ["query", "ask", "read"]:
+        if context.action in ["query", "ask", "analyze", "read"]:
             return PolicyResult(
                 Decision.ALLOW,
                 f"User {context.user_id} can {context.action} agent",
@@ -443,7 +443,7 @@ class PolicyEngine:
         self.add_policy(ConversationPolicy())
         self.add_policy(ChatPolicy())
         self.add_policy(HistoryPolicy())
-        self.add_policy(ResearchPolicy())
+        self.add_policy(DocumentPolicy())
         self.add_policy(AgentPolicy())
         self.add_policy(UserManagementPolicy())
 

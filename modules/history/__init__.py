@@ -5,10 +5,8 @@ from modules.history.schemas import (
     ConversationCreate,
     ConversationDetailResponse,
     ConversationResponse,
-    HadithSearchSave,
     MessageCreate,
     MessageResponse,
-    QuranSearchSave,
 )
 
 __all__ = [
@@ -19,6 +17,4 @@ __all__ = [
     "MessageResponse",
     "ConversationCreate",
     "MessageCreate",
-    "QuranSearchSave",
-    "HadithSearchSave",
 ]

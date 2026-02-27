@@ -1,6 +1,6 @@
 # Modules Package
 
-This directory contains all business modules for the Islamic AI Backend using a **Modular Monolith** architecture.
+This directory contains all business modules for the LegalMind Backend using a **Modular Monolith** architecture.
 
 ## 📁 Module Structure
 
@@ -53,11 +53,12 @@ User authentication and account management
 - Get current user info
 - Password hashing and JWT tokens
 
-### [Research](./research/)
-Quran and Hadith research queries
-- Search Quran Tafsir (with surah/ayah filters)
-- Search Hadith (with narrator/topic filters)
-- Consolidated from two separate APIs
+### [Documents](./documents/)
+Legal document management and analysis
+- Upload and process legal documents
+- Extract relevant information
+- Index documents for search
+- Manage document versions
 
 ### [Chat](./chat/)
 Main chat interface for user interactions
@@ -67,18 +68,15 @@ Main chat interface for user interactions
 - Message history tracking
 
 ### [Agent](./agent/)
-Agent operations and metadata
-- Direct Quran queries via agent
-- Direct Hadith queries via agent
-- Get available agent modes
-- Get list of Tafsir scholars
+Agent operations for legal document processing
+- Process document analysis requests
+- Manage research workflows
+- Get available processing modes
 
 ### [History](./history/)
 User conversation and search history
 - Create and manage conversations
 - Store conversation messages
-- Save Quran search history
-- Save Hadith search history
 - Update/delete conversations
 
 ## 🔄 How to Use Modules
@@ -122,12 +120,12 @@ Services can be imported and used from multiple routes:
 
 ```python
 # modules/history/api/routes.py
-from modules.research.services.research_service import ResearchService
+from modules.chat.services.chat_service import ChatService
 
-@router.post("/save-quran-research")
-async def save_research(query: str, db: Session):
-    # Use research service logic
-    result = ResearchService.query_quran(query)
+@router.post("/save-analysis")
+async def save_analysis(query: str, db: Session):
+    # Use chat service logic
+    result = ChatService.process_message(query)
     # Then save to history
     return result
 ```
@@ -137,24 +135,24 @@ async def save_research(query: str, db: Session):
 | Module | Primary Responsibility | Key Services |
 |--------|------------------------|---------------|
 | **auth** | User authentication | register, login, google_auth, get_user |
-| **research** | Quran/Hadith search | query_quran, query_hadith |
+| **documents** | Legal document management | upload, process, search |
 | **chat** | Chat interactions | process_message |
-| **agent** | Agent operations | query_quran, query_hadith, get_modes |
-| **history** | Conversation storage | get_conversations, save_search, etc. |
+| **agent** | Agent operations | process_document, get_modes |
+| **history** | Conversation storage | get_conversations, save_message, etc. |
 
 ## 🔗 Dependencies Between Modules
 
 ```
 Chat ←── Agent ←── Core (LLM)
  ↓
-History ←── Research
+History ←── Documents
  ↑                ↓
 Auth ────────────┘
 ```
 
 - Auth is foundational (used by all)
-- Research is independent (can be used by Chat, History)
-- Agent uses Research
+- Documents is independent (can be used by Chat, History)
+- Agent uses Documents
 - Chat can save to History
 
 ## ✅ Best Practices
@@ -172,11 +170,11 @@ Auth ────────────┘
 2. **Use type hints**
    ```python
    # ✅ Good
-   def query_quran(self, query: str, surah: Optional[int] = None) -> str:
+   def process_document(self, doc_id: int, query: Optional[str] = None) -> str:
        ...
 
    # ❌ Bad
-   def query_quran(self, query, surah=None):
+   def process_document(self, doc_id, query=None):
        ...
    ```
 
